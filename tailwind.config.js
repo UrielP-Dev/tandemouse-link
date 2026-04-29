@@ -5,23 +5,38 @@ module.exports = {
   theme: {
     extend: {
       colors: {
-        cream: '#c1e7f5',
-        berry: '#4cb5e8',
-        plum: '#2f5263',
+        white: '#FFFFFF',
+        black: '#2A1A22',
+
+        background: '#F9F5F6',
+        surface: '#F8E8EE',
+        primary: '#F2BED1',
+        secondary: '#BFECFF',
+        subtle: '#FDCEDF',
+        'main-text': '#2A1A22',
+
+        pri: '#F2BED1',
+        sec: '#BFECFF',
+        ter: '#FDCEDF',
+
+        cream: '#F2BED1',
+        berry: '#BFECFF',
+        plum: '#2A1A22',
+
         tandem: {
-          blue: '#4cb5e8',
-          'blue-deep': '#1f6f9c',
-          sky: '#c1e7f5',
-          lavender: '#e9dcef',
-          blush: '#fbd8de',
-          pink: '#ffd0e1',
-          ink: '#0f1b22',
-          'ink-soft': '#34495a',
+          sky: '#F9F5F6',
+          blue: '#F2BED1',
+          'blue-deep': '#F2BED1',
+          lavender: '#F8E8EE',
+          blush: '#FDCEDF',
+          pink: '#FDCEDF',
+          ink: '#2A1A22',
+          'ink-soft': '#6B5A62',
         },
         pet: {
-          baby: '#ffd0e1',
-          growing: '#e9dcef',
-          bonded: '#fbd8de',
+          baby: '#FDCEDF',
+          growing: '#F8E8EE',
+          bonded: '#F2BED1',
         },
       },
     },

@@ -2,12 +2,12 @@ import './global.css';
 
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { HomeScreen } from './src/presentation/screens/HomeScreen';
+import { MainTabsScreen } from './src/presentation/screens/MainTabsScreen';
 
 export default function App() {
   return (
     <SafeAreaProvider>
-      <HomeScreen />
+      <MainTabsScreen />
       <StatusBar style="dark" />
     </SafeAreaProvider>
   );

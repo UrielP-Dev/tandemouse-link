@@ -18,19 +18,21 @@ export function PhotoGallery() {
         <Text className="text-lg font-black text-tandem-ink">Álbum compartido</Text>
         <Pressable
           accessibilityRole="button"
-          className="rounded-full bg-tandem-blue-deep px-3 py-1"
+          className="rounded-full bg-primary px-3 py-1"
         >
-          <Text className="text-[11px] font-black text-white">Añadir</Text>
+          <Text className="text-[11px] font-black text-main-text">Añadir</Text>
         </Pressable>
       </View>
 
       <View className="flex-row gap-3">
-        {initialSlots.map((slot) => (
+        {initialSlots.map((slot, index) => (
           <View
-            className="flex-1 items-center justify-center gap-1 rounded-2xl border-2 border-dashed border-tandem-blue-deep/30 bg-tandem-sky py-6"
+            className={`flex-1 items-center justify-center gap-1 rounded-2xl border-2 border-dashed bg-background py-6 ${
+              index === 0 ? 'border-secondary/45' : 'border-primary/30'
+            }`}
             key={slot.id}
           >
-            <Text className="text-2xl text-tandem-blue-deep">+</Text>
+            <Text className={`text-2xl ${index === 0 ? 'text-secondary' : 'text-primary'}`}>+</Text>
             <Text className="text-[11px] font-black uppercase tracking-[1px] text-tandem-ink-soft">
               {slot.caption}
             </Text>
