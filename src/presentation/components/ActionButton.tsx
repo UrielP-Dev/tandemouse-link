@@ -10,8 +10,8 @@ interface ActionButtonProps {
 export function ActionButton({
   label,
   onPress,
-  className = 'bg-tandem-blue',
-  textClassName = 'text-white',
+  className = 'bg-primary',
+  textClassName = 'text-main-text',
 }: ActionButtonProps) {
   return (
     <Pressable

@@ -65,8 +65,8 @@ export function PetView({
         style={isScreaming ? undefined : animatedStyle}
       >
         {isScreaming && (
-          <View className="absolute -top-8 z-10 rounded-3xl bg-tandem-blue-deep px-5 py-2 shadow-lg">
-            <Text className="text-lg font-black text-white">¡AAAH!</Text>
+          <View className="absolute -top-8 z-10 rounded-3xl bg-primary px-5 py-2 shadow-lg">
+            <Text className="text-lg font-black text-main-text">¡AAAH!</Text>
           </View>
         )}
         <TandemauseSprite
@@ -79,11 +79,11 @@ export function PetView({
         />
       </Animated.View>
       <View className="mt-4 flex-row gap-2">
-        <View className="rounded-full bg-tandem-blue-deep px-4 py-1.5">
-          <Text className="text-sm font-black text-white">{moodLabels[mood]}</Text>
+        <View className="rounded-full bg-primary px-4 py-1.5">
+          <Text className="text-sm font-black text-main-text">{moodLabels[mood]}</Text>
         </View>
-        <View className="rounded-full bg-white px-4 py-1.5">
-          <Text className="text-sm font-black text-tandem-ink">{stageLabels[evolutionStage]}</Text>
+        <View className="rounded-full bg-secondary px-4 py-1.5">
+          <Text className="text-sm font-black text-main-text">{stageLabels[evolutionStage]}</Text>
         </View>
       </View>
     </Pressable>

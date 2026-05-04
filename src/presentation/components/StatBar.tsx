@@ -6,7 +6,7 @@ interface StatBarProps {
   fillClassName?: string;
 }
 
-export function StatBar({ label, value, fillClassName = 'bg-tandem-blue-deep' }: StatBarProps) {
+export function StatBar({ label, value, fillClassName = 'bg-primary' }: StatBarProps) {
   const roundedValue = Math.min(Math.max(Math.round(value), 0), 100);
 
   return (
