@@ -1,0 +1,10 @@
+rules_version = '2';
+
+// SOLO desarrollo. En producción restringe con Auth o validación fuerte.
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /couple-photos/{allPaths=**} {
+      allow read, write: if true;
+    }
+  }
+}

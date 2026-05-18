@@ -1,6 +1,6 @@
 import { ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { SharedNotes } from '../components/SharedNotes';
+import { CoupleTodoPanel } from '../components/CoupleTodoPanel';
 import { useTabBarBottomPadding } from '../hooks/useTabBarBottomPadding';
 
 export function TodoScreen() {
@@ -24,7 +24,7 @@ export function TodoScreen() {
         </Text>
 
         <View className="mt-6">
-          <SharedNotes />
+          <CoupleTodoPanel />
         </View>
       </ScrollView>
     </View>

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { HomeUpcomingTodos } from '../components/HomeUpcomingTodos';
 import { ActionButton } from '../components/ActionButton';
 import { PetView } from '../components/PetView';
 import { StatBar } from '../components/StatBar';
@@ -69,6 +70,8 @@ export function HomeScreen() {
         <View className="mt-6">
           <StreakCard streakDays={3} totalDays={12} />
         </View>
+
+        <HomeUpcomingTodos />
 
         <Pressable
           accessibilityRole="switch"
