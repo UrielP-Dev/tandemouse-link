@@ -32,57 +32,55 @@ jobs:
           eas-version: latest
           token: ${{ secrets.EXPO_TOKEN }}
 
-      # tee keeps stdout visible in CI logs AND writes to file
-      # --json makes EAS write progress to stderr and final JSON to stdout
+      # Run without --json so output goes to CI log normally
       - name: EAS build – Android APK (preview)
         run: |
           eas build \
             --platform android \
             --profile preview \
             --non-interactive \
-            --wait \
-            --json \
-            | tee eas-android.json
+            --wait
 
-      # Scan lines in reverse to find the JSON object with buildUrl
-      - name: Extract download URL
+      # Query build list (clean JSON) to get the URL of the just-finished build
+      - name: Get APK download URL
         id: apk_url
         run: |
-          URL=$(python3 - <<'PYEOF'
+          BUILD_JSON=$(eas build:list \
+            --platform android \
+            --status finished \
+            --limit 1 \
+            --non-interactive \
+            --json 2>/dev/null)
+
+          URL=$(echo "$BUILD_JSON" | python3 -c "
           import json, sys, re
 
-          raw = open("eas-android.json").read()
+          raw = sys.stdin.read()
+          # Strip ANSI escape codes
+          raw = re.sub(r'\x1B(?:[@-Z\\\\-_]|\\[[0-?]*[ -/]*[@-~])', '', raw)
 
-          # Strip ANSI escape codes that EAS may include
-          ansi = re.compile(r'\x1B(?:[@-Z\\-_]|\[[0-?]*[ -/]*[@-~])')
-          raw = ansi.sub('', raw)
-
+          # Find JSON array
           for line in reversed(raw.splitlines()):
               line = line.strip()
               if not line:
                   continue
               try:
-                  data = json.loads(line)
-                  items = data if isinstance(data, list) else [data]
-                  for item in items:
-                      url = (item.get("artifacts") or {}).get("buildUrl")
+                  builds = json.loads(line)
+                  if not isinstance(builds, list):
+                      builds = [builds]
+                  for b in builds:
+                      arts = b.get('artifacts') or {}
+                      url = arts.get('buildUrl') or arts.get('applicationArchiveUrl')
                       if url:
                           print(url)
                           sys.exit(0)
-              except json.JSONDecodeError:
+              except Exception:
                   continue
-
-          # Fallback: scan for URL pattern directly
-          for match in re.finditer(r'https://[^\s"]+\.apk', raw):
-              print(match.group())
-              sys.exit(0)
-
-          print("ERROR: buildUrl not found", file=sys.stderr)
-          print("Raw output (first 1000 chars):", file=sys.stderr)
-          print(raw[:1000], file=sys.stderr)
+          print('ERROR: no URL found', file=sys.stderr)
+          print('Raw:', raw[:800], file=sys.stderr)
           sys.exit(1)
-          PYEOF
-          )
+          ")
+
           echo "url=$URL" >> $GITHUB_OUTPUT
           echo "APK URL: $URL"
 
@@ -99,7 +97,7 @@ jobs:
   # ────────────────────────────────────────────────────────
   # iOS – IPA via internal distribution
   # Requiere credenciales Apple configuradas en EAS:
-  #   eas credentials --platform ios   (solo la primera vez)
+  #   eas credentials --platform ios   (registrar cert/provisioning)
   #   eas device:create                (registrar UDIDs)
   # ────────────────────────────────────────────────────────
   build-ios:
@@ -128,45 +126,45 @@ jobs:
             --platform ios \
             --profile preview \
             --non-interactive \
-            --wait \
-            --json \
-            | tee eas-ios.json
+            --wait
 
-      - name: Extract download URL
+      - name: Get IPA download URL
         id: ipa_url
         run: |
-          URL=$(python3 - <<'PYEOF'
+          BUILD_JSON=$(eas build:list \
+            --platform ios \
+            --status finished \
+            --limit 1 \
+            --non-interactive \
+            --json 2>/dev/null)
+
+          URL=$(echo "$BUILD_JSON" | python3 -c "
           import json, sys, re
 
-          raw = open("eas-ios.json").read()
-
-          ansi = re.compile(r'\x1B(?:[@-Z\\-_]|\[[0-?]*[ -/]*[@-~])')
-          raw = ansi.sub('', raw)
+          raw = sys.stdin.read()
+          raw = re.sub(r'\x1B(?:[@-Z\\\\-_]|\\[[0-?]*[ -/]*[@-~])', '', raw)
 
           for line in reversed(raw.splitlines()):
               line = line.strip()
               if not line:
                   continue
               try:
-                  data = json.loads(line)
-                  items = data if isinstance(data, list) else [data]
-                  for item in items:
-                      url = (item.get("artifacts") or {}).get("buildUrl")
+                  builds = json.loads(line)
+                  if not isinstance(builds, list):
+                      builds = [builds]
+                  for b in builds:
+                      arts = b.get('artifacts') or {}
+                      url = arts.get('buildUrl') or arts.get('applicationArchiveUrl')
                       if url:
                           print(url)
                           sys.exit(0)
-              except json.JSONDecodeError:
+              except Exception:
                   continue
-
-          for match in re.finditer(r'https://[^\s"]+\.ipa', raw):
-              print(match.group())
-              sys.exit(0)
-
-          print("ERROR: buildUrl not found", file=sys.stderr)
-          print(raw[:1000], file=sys.stderr)
+          print('ERROR: no URL found', file=sys.stderr)
+          print('Raw:', raw[:800], file=sys.stderr)
           sys.exit(1)
-          PYEOF
-          )
+          ")
+
           echo "url=$URL" >> $GITHUB_OUTPUT
           echo "IPA URL: $URL"
 
