@@ -32,15 +32,6 @@ jobs:
           eas-version: latest
           token: ${{ secrets.EXPO_TOKEN }}
 
-      - name: Validate EAS auth and project
-        run: |
-          echo "=== EAS CLI version ==="
-          eas --version
-          echo "=== Logged in as ==="
-          eas whoami
-          echo "=== Project info ==="
-          eas project:info || echo "(project:info not available)"
-
       # pipefail ensures eas exit code propagates through the tee pipe
       - name: EAS build – Android APK (preview)
         run: |
