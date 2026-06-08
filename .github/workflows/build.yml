@@ -11,7 +11,6 @@ concurrency:
 jobs:
   # ────────────────────────────────────────────────────────
   # Android – APK sideloadable (no Play Store)
-  # Requiere: secret EXPO_TOKEN
   # ────────────────────────────────────────────────────────
   build-android:
     name: Android APK
@@ -33,6 +32,7 @@ jobs:
           eas-version: latest
           token: ${{ secrets.EXPO_TOKEN }}
 
+      # --json sends progress to stderr, final JSON to stdout
       - name: EAS build – Android APK (preview)
         run: |
           eas build \
@@ -42,20 +42,44 @@ jobs:
             --wait \
             --json \
             --no-auto-submit \
-            | tee eas-android.json
+            > eas-android.json
 
-      - name: Extract and download APK
+      - name: Extract download URL
+        id: url_android
         run: |
-          URL=$(node -e "
-            const raw = require('fs').readFileSync('eas-android.json','utf8');
-            const data = JSON.parse(raw);
-            const build = Array.isArray(data) ? data[0] : data;
-            console.log(build.artifacts.buildUrl);
-          ")
-          echo "APK_URL=$URL" >> $GITHUB_ENV
-          curl -L "$URL" -o fluffy-roll.apk
+          URL=$(python3 - <<'PYEOF'
+          import json, sys
 
-      - name: Upload APK
+          raw = open("eas-android.json").read().strip()
+
+          # EAS may output multiple JSON lines (JSONL) or a single JSON array/object
+          for line in reversed(raw.splitlines()):
+              line = line.strip()
+              if not line:
+                  continue
+              try:
+                  data = json.loads(line)
+                  items = data if isinstance(data, list) else [data]
+                  for item in items:
+                      url = (item.get("artifacts") or {}).get("buildUrl")
+                      if url:
+                          print(url)
+                          sys.exit(0)
+              except json.JSONDecodeError:
+                  continue
+
+          print("ERROR: buildUrl not found in EAS output:", file=sys.stderr)
+          print(raw[:800], file=sys.stderr)
+          sys.exit(1)
+          PYEOF
+          )
+          echo "build_url=$URL" >> $GITHUB_OUTPUT
+          echo "Android build URL: $URL"
+
+      - name: Download APK
+        run: curl -fsSL "${{ steps.url_android.outputs.build_url }}" -o fluffy-roll.apk
+
+      - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: fluffy-roll-android-${{ github.sha }}
@@ -63,10 +87,10 @@ jobs:
           retention-days: 30
 
   # ────────────────────────────────────────────────────────
-  # iOS – IPA via ad-hoc / internal distribution
-  # Requiere: secret EXPO_TOKEN + credenciales Apple en EAS
-  #   → eas credentials --platform ios  (solo la primera vez)
-  #   → eas device:create               (registrar UDIDs)
+  # iOS – IPA via internal / ad-hoc distribution
+  # Requiere credenciales Apple configuradas en EAS:
+  #   eas credentials --platform ios
+  #   eas device:create  (registrar UDIDs)
   # ────────────────────────────────────────────────────────
   build-ios:
     name: iOS IPA
@@ -97,19 +121,43 @@ jobs:
             --wait \
             --json \
             --no-auto-submit \
-            | tee eas-ios.json
+            > eas-ios.json
 
-      - name: Extract and download IPA
+      - name: Extract download URL
+        id: url_ios
         run: |
-          URL=$(node -e "
-            const raw = require('fs').readFileSync('eas-ios.json','utf8');
-            const data = JSON.parse(raw);
-            const build = Array.isArray(data) ? data[0] : data;
-            console.log(build.artifacts.buildUrl);
-          ")
-          curl -L "$URL" -o fluffy-roll.ipa
+          URL=$(python3 - <<'PYEOF'
+          import json, sys
 
-      - name: Upload IPA
+          raw = open("eas-ios.json").read().strip()
+
+          for line in reversed(raw.splitlines()):
+              line = line.strip()
+              if not line:
+                  continue
+              try:
+                  data = json.loads(line)
+                  items = data if isinstance(data, list) else [data]
+                  for item in items:
+                      url = (item.get("artifacts") or {}).get("buildUrl")
+                      if url:
+                          print(url)
+                          sys.exit(0)
+              except json.JSONDecodeError:
+                  continue
+
+          print("ERROR: buildUrl not found in EAS output:", file=sys.stderr)
+          print(raw[:800], file=sys.stderr)
+          sys.exit(1)
+          PYEOF
+          )
+          echo "build_url=$URL" >> $GITHUB_OUTPUT
+          echo "iOS build URL: $URL"
+
+      - name: Download IPA
+        run: curl -fsSL "${{ steps.url_ios.outputs.build_url }}" -o fluffy-roll.ipa
+
+      - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
         with:
           name: fluffy-roll-ios-${{ github.sha }}
