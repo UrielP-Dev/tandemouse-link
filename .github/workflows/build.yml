@@ -32,7 +32,8 @@ jobs:
           eas-version: latest
           token: ${{ secrets.EXPO_TOKEN }}
 
-      # --json sends progress to stderr, final JSON to stdout
+      # tee keeps stdout visible in CI logs AND writes to file
+      # --json makes EAS write progress to stderr and final JSON to stdout
       - name: EAS build – Android APK (preview)
         run: |
           eas build \
@@ -41,18 +42,21 @@ jobs:
             --non-interactive \
             --wait \
             --json \
-            --no-auto-submit \
-            > eas-android.json
+            | tee eas-android.json
 
+      # Scan lines in reverse to find the JSON object with buildUrl
       - name: Extract download URL
-        id: url_android
+        id: apk_url
         run: |
           URL=$(python3 - <<'PYEOF'
-          import json, sys
+          import json, sys, re
 
-          raw = open("eas-android.json").read().strip()
+          raw = open("eas-android.json").read()
 
-          # EAS may output multiple JSON lines (JSONL) or a single JSON array/object
+          # Strip ANSI escape codes that EAS may include
+          ansi = re.compile(r'\x1B(?:[@-Z\\-_]|\[[0-?]*[ -/]*[@-~])')
+          raw = ansi.sub('', raw)
+
           for line in reversed(raw.splitlines()):
               line = line.strip()
               if not line:
@@ -68,16 +72,22 @@ jobs:
               except json.JSONDecodeError:
                   continue
 
-          print("ERROR: buildUrl not found in EAS output:", file=sys.stderr)
-          print(raw[:800], file=sys.stderr)
+          # Fallback: scan for URL pattern directly
+          for match in re.finditer(r'https://[^\s"]+\.apk', raw):
+              print(match.group())
+              sys.exit(0)
+
+          print("ERROR: buildUrl not found", file=sys.stderr)
+          print("Raw output (first 1000 chars):", file=sys.stderr)
+          print(raw[:1000], file=sys.stderr)
           sys.exit(1)
           PYEOF
           )
-          echo "build_url=$URL" >> $GITHUB_OUTPUT
-          echo "Android build URL: $URL"
+          echo "url=$URL" >> $GITHUB_OUTPUT
+          echo "APK URL: $URL"
 
       - name: Download APK
-        run: curl -fsSL "${{ steps.url_android.outputs.build_url }}" -o fluffy-roll.apk
+        run: curl -fsSL "${{ steps.apk_url.outputs.url }}" -o fluffy-roll.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
@@ -87,10 +97,10 @@ jobs:
           retention-days: 30
 
   # ────────────────────────────────────────────────────────
-  # iOS – IPA via internal / ad-hoc distribution
+  # iOS – IPA via internal distribution
   # Requiere credenciales Apple configuradas en EAS:
-  #   eas credentials --platform ios
-  #   eas device:create  (registrar UDIDs)
+  #   eas credentials --platform ios   (solo la primera vez)
+  #   eas device:create                (registrar UDIDs)
   # ────────────────────────────────────────────────────────
   build-ios:
     name: iOS IPA
@@ -120,16 +130,18 @@ jobs:
             --non-interactive \
             --wait \
             --json \
-            --no-auto-submit \
-            > eas-ios.json
+            | tee eas-ios.json
 
       - name: Extract download URL
-        id: url_ios
+        id: ipa_url
         run: |
           URL=$(python3 - <<'PYEOF'
-          import json, sys
+          import json, sys, re
 
-          raw = open("eas-ios.json").read().strip()
+          raw = open("eas-ios.json").read()
+
+          ansi = re.compile(r'\x1B(?:[@-Z\\-_]|\[[0-?]*[ -/]*[@-~])')
+          raw = ansi.sub('', raw)
 
           for line in reversed(raw.splitlines()):
               line = line.strip()
@@ -146,16 +158,20 @@ jobs:
               except json.JSONDecodeError:
                   continue
 
-          print("ERROR: buildUrl not found in EAS output:", file=sys.stderr)
-          print(raw[:800], file=sys.stderr)
+          for match in re.finditer(r'https://[^\s"]+\.ipa', raw):
+              print(match.group())
+              sys.exit(0)
+
+          print("ERROR: buildUrl not found", file=sys.stderr)
+          print(raw[:1000], file=sys.stderr)
           sys.exit(1)
           PYEOF
           )
-          echo "build_url=$URL" >> $GITHUB_OUTPUT
-          echo "iOS build URL: $URL"
+          echo "url=$URL" >> $GITHUB_OUTPUT
+          echo "IPA URL: $URL"
 
       - name: Download IPA
-        run: curl -fsSL "${{ steps.url_ios.outputs.build_url }}" -o fluffy-roll.ipa
+        run: curl -fsSL "${{ steps.ipa_url.outputs.url }}" -o fluffy-roll.ipa
 
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
