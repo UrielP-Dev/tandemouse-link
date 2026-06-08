@@ -4,54 +4,86 @@ import { petService } from '../../application/services/PetService';
 import { PetRepository } from '../../application/services/PetRepository';
 import { Pet } from '../../domain/entities/Pet';
 import { createInitialPet } from '../../domain/useCases/createInitialPet';
+import { FirestorePetRepository } from '../../infrastructure/repositories/FirestorePetRepository';
 import { localPetRepository } from '../../infrastructure/repositories/LocalPetRepository';
 
-export function usePet(repository: PetRepository = localPetRepository) {
-  const repositoryRef = useRef(repository);
+export function usePet(coupleId?: string | null) {
   const appStateRef = useRef<AppStateStatus>(AppState.currentState);
-  const [pet, setPet] = useState<Pet>(() => {
-    const now = Date.now();
-    const storedPet = repositoryRef.current.loadPet() ?? createInitialPet(now);
-    const refreshedPet = petService.refreshPet(storedPet, now);
+  const repoRef = useRef<PetRepository>(localPetRepository);
+  const initializedRef = useRef(false);
+  const [pet, setPet] = useState<Pet>(() => createInitialPet(Date.now()));
+  const [ready, setReady] = useState(false);
 
-    repositoryRef.current.savePet(refreshedPet);
-    return refreshedPet;
-  });
+  useEffect(() => {
+    initializedRef.current = false;
+    setReady(false);
+
+    if (coupleId) {
+      const firestoreRepo = new FirestorePetRepository(coupleId);
+      repoRef.current = firestoreRepo;
+
+      const unsub = firestoreRepo.subscribe((remotePet) => {
+        if (!initializedRef.current) {
+          // Primera carga: aplicar decaimiento acumulado y guardar
+          initializedRef.current = true;
+          const now = Date.now();
+          const base = remotePet ?? createInitialPet(now);
+          const refreshed = petService.refreshPet(base, now);
+          firestoreRepo.savePet(refreshed);
+          setPet(refreshed);
+          setReady(true);
+        } else if (remotePet) {
+          // Actualización en vivo desde la pareja — solo mostrar, no re-guardar
+          setPet(remotePet);
+        }
+      });
+
+      return unsub;
+    } else {
+      // Sin pareja: usar almacenamiento local
+      const repo = localPetRepository;
+      repoRef.current = repo;
+      repo.restore().then(() => {
+        const now = Date.now();
+        const stored = repo.loadPet() ?? createInitialPet(now);
+        const refreshed = petService.refreshPet(stored, now);
+        repo.savePet(refreshed);
+        setPet(refreshed);
+        initializedRef.current = true;
+        setReady(true);
+      });
+    }
+  }, [coupleId]);
 
   const savePet = useCallback((nextPet: Pet): Pet => {
-    repositoryRef.current.savePet(nextPet);
+    repoRef.current.savePet(nextPet);
     return nextPet;
   }, []);
 
   const recalculate = useCallback(() => {
-    setPet((currentPet) => savePet(petService.refreshPet(currentPet, Date.now())));
+    setPet((current) => savePet(petService.refreshPet(current, Date.now())));
   }, [savePet]);
 
   const feed = useCallback(() => {
-    setPet((currentPet) => {
-      const refreshedPet = petService.refreshPet(currentPet, Date.now());
-      return savePet(petService.feedPet(refreshedPet));
+    setPet((current) => {
+      const refreshed = petService.refreshPet(current, Date.now());
+      return savePet(petService.feedPet(refreshed));
     });
   }, [savePet]);
 
   const play = useCallback(() => {
-    setPet((currentPet) => {
-      const refreshedPet = petService.refreshPet(currentPet, Date.now());
-      return savePet(petService.playWithPet(refreshedPet));
+    setPet((current) => {
+      const refreshed = petService.refreshPet(current, Date.now());
+      return savePet(petService.playWithPet(refreshed));
     });
   }, [savePet]);
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (nextState) => {
       const wasInactive = appStateRef.current.match(/inactive|background/);
-
-      if (wasInactive && nextState === 'active') {
-        recalculate();
-      }
-
+      if (wasInactive && nextState === 'active') recalculate();
       appStateRef.current = nextState;
     });
-
     return () => subscription.remove();
   }, [recalculate]);
 
@@ -65,11 +97,8 @@ export function usePet(repository: PetRepository = localPetRepository) {
 
   return {
     pet,
+    ready,
     ...presentation,
-    actions: {
-      feed,
-      play,
-      recalculate,
-    },
+    actions: { feed, play, recalculate },
   };
 }
