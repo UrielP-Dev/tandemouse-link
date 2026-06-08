@@ -7,6 +7,7 @@ export interface Pet {
   happiness: number;
   energy: number;
   lastUpdated: number;
+  startedAt: number;
 }
 
 export interface PetStats {

@@ -6,5 +6,6 @@ export function createInitialPet(now: number): Pet {
     happiness: 70,
     energy: 80,
     lastUpdated: now,
+    startedAt: now,
   };
 }

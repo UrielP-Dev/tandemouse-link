@@ -1,49 +1,37 @@
 import { useCallback, useState } from 'react';
-import { Pressable, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, Text, TextInput, View } from 'react-native';
+import { useTodos } from '../hooks/useTodos';
 
-interface SharedNote {
-  id: string;
-  text: string;
-  done: boolean;
+interface Props {
+  coupleId: string | null | undefined;
+  uid: string | undefined;
 }
 
-const initialNotes: SharedNote[] = [
-  { id: '1', text: 'Darle de comer en la noche', done: false },
-  { id: '2', text: 'Llamarnos antes de dormir', done: true },
-];
-
-export function SharedNotes() {
-  const [notes, setNotes] = useState<SharedNote[]>(initialNotes);
+export function SharedNotes({ coupleId, uid }: Props) {
+  const { todos, loading, add, toggle, remove } = useTodos(coupleId, uid);
   const [draft, setDraft] = useState('');
 
   const handleAdd = useCallback(() => {
     const trimmed = draft.trim();
-    if (!trimmed) {
-      return;
-    }
-    setNotes((current) => [
-      ...current,
-      { id: Date.now().toString(), text: trimmed, done: false },
-    ]);
+    if (!trimmed) return;
+    add(trimmed);
     setDraft('');
-  }, [draft]);
+  }, [draft, add]);
 
-  const toggleNote = useCallback((id: string) => {
-    setNotes((current) =>
-      current.map((note) => (note.id === id ? { ...note, done: !note.done } : note)),
+  if (loading) {
+    return (
+      <View className="items-center justify-center rounded-[28px] bg-white p-8 shadow-sm">
+        <ActivityIndicator color="#F2BED1" />
+      </View>
     );
-  }, []);
-
-  const removeNote = useCallback((id: string) => {
-    setNotes((current) => current.filter((note) => note.id !== id));
-  }, []);
+  }
 
   return (
     <View className="gap-3 rounded-[28px] bg-white p-5 shadow-sm">
       <View className="flex-row items-center justify-between">
         <Text className="text-lg font-black text-tandem-ink">Notas para los dos</Text>
         <Text className="text-[10px] font-black uppercase tracking-[1.5px] text-primary">
-          {notes.filter((note) => !note.done).length} pendientes
+          {todos.filter((t) => !t.done).length} pendientes
         </Text>
       </View>
 
@@ -67,33 +55,33 @@ export function SharedNotes() {
       </View>
 
       <View className="gap-2">
-        {notes.map((note) => (
+        {todos.map((todo) => (
           <View
             className="flex-row items-center gap-3 rounded-2xl bg-surface px-3 py-3"
-            key={note.id}
+            key={todo.id}
           >
             <Pressable
               accessibilityRole="checkbox"
               className={`h-6 w-6 items-center justify-center rounded-md border-2 ${
-                note.done ? 'border-primary bg-primary' : 'border-tandem-ink'
+                todo.done ? 'border-primary bg-primary' : 'border-tandem-ink'
               }`}
-              onPress={() => toggleNote(note.id)}
+              onPress={() => toggle(todo.id, !todo.done)}
             >
-              {note.done && <Text className="text-xs font-black text-main-text">✓</Text>}
+              {todo.done && <Text className="text-xs font-black text-main-text">✓</Text>}
             </Pressable>
             <Text
               className={`flex-1 text-sm font-bold ${
-                note.done ? 'text-tandem-ink-soft line-through' : 'text-tandem-ink'
+                todo.done ? 'text-tandem-ink-soft line-through' : 'text-tandem-ink'
               }`}
             >
-              {note.text}
+              {todo.text}
             </Text>
-            <Pressable accessibilityRole="button" onPress={() => removeNote(note.id)}>
+            <Pressable accessibilityRole="button" onPress={() => remove(todo.id)}>
               <Text className="text-base font-black text-tandem-ink-soft">×</Text>
             </Pressable>
           </View>
         ))}
-        {notes.length === 0 && (
+        {todos.length === 0 && (
           <Text className="text-center text-xs font-semibold text-tandem-ink-soft">
             Aún no hay notas. Escriban la primera arriba.
           </Text>

@@ -9,18 +9,26 @@ import { LocationScreen } from './LocationScreen';
 import { PhotosScreen } from './PhotosScreen';
 import { TodoScreen } from './TodoScreen';
 
+const TABS: { id: MainTabId; Screen: React.ComponentType }[] = [
+  { id: 'home', Screen: HomeScreen },
+  { id: 'calendar', Screen: CalendarScreen },
+  { id: 'todo', Screen: TodoScreen },
+  { id: 'location', Screen: LocationScreen },
+  { id: 'photos', Screen: PhotosScreen },
+  { id: 'account', Screen: AccountScreen },
+];
+
 export function MainTabsScreen() {
   const [active, setActive] = useState<MainTabId>('home');
 
   return (
     <View className="flex-1">
       <View className="flex-1">
-        {active === 'home' && <HomeScreen />}
-        {active === 'calendar' && <CalendarScreen />}
-        {active === 'todo' && <TodoScreen />}
-        {active === 'location' && <LocationScreen />}
-        {active === 'photos' && <PhotosScreen />}
-        {active === 'account' && <AccountScreen />}
+        {TABS.map(({ id, Screen }) => (
+          <View key={id} style={{ flex: 1, display: active === id ? 'flex' : 'none' }}>
+            <Screen />
+          </View>
+        ))}
       </View>
       <BottomTabBar active={active} onChange={setActive} />
     </View>

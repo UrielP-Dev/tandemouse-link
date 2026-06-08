@@ -1,19 +1,34 @@
 import { useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ActionButton } from '../components/ActionButton';
 import { PetView } from '../components/PetView';
 import { StatBar } from '../components/StatBar';
 import { StreakCard } from '../components/StreakCard';
+import { useAuthContext } from '../context/AuthContext';
 import { usePet } from '../hooks/usePet';
 import { useTabBarBottomPadding } from '../hooks/useTabBarBottomPadding';
 import { tandemauseIdleFrames, tandemauseScreamingFrames } from '../../shared/constants/assets';
 
+const MS_PER_DAY = 86_400_000;
+
 export function HomeScreen() {
-  const { pet, evolutionStage, mood, actions } = usePet();
+  const { user } = useAuthContext();
+  const { pet, ready, evolutionStage, mood, actions } = usePet(user?.coupleId);
   const [isMusicOn, setIsMusicOn] = useState(false);
   const insets = useSafeAreaInsets();
   const tabBottomPad = useTabBarBottomPadding();
+
+  const totalDays = ready ? Math.max(1, Math.floor((Date.now() - pet.startedAt) / MS_PER_DAY) + 1) : 1;
+  const dayLabel = totalDays === 1 ? 'Día 1' : `Día ${totalDays}`;
+
+  if (!ready) {
+    return (
+      <View className="flex-1 items-center justify-center bg-background">
+        <ActivityIndicator color="#F2BED1" size="large" />
+      </View>
+    );
+  }
 
   return (
     <View className="flex-1 bg-background">
@@ -33,7 +48,7 @@ export function HomeScreen() {
             </Text>
             <View className="rounded-full bg-secondary px-3 py-1">
               <Text className="text-[10px] font-black uppercase tracking-[1px] text-tandem-ink">
-                Día 1
+                {dayLabel}
               </Text>
             </View>
           </View>
@@ -67,7 +82,7 @@ export function HomeScreen() {
         </View>
 
         <View className="mt-6">
-          <StreakCard streakDays={3} totalDays={12} />
+          <StreakCard streakDays={totalDays} totalDays={totalDays} />
         </View>
 
         <Pressable
@@ -77,18 +92,10 @@ export function HomeScreen() {
         >
           <Text className="text-sm font-black text-tandem-ink">Música ambiente</Text>
           <View
-            className={`flex-row items-center gap-2 rounded-full px-4 py-2 ${
-              isMusicOn ? 'bg-primary' : 'bg-surface'
-            }`}
+            className={`flex-row items-center gap-2 rounded-full px-4 py-2 ${isMusicOn ? 'bg-primary' : 'bg-surface'}`}
           >
-            <Text className={isMusicOn ? 'text-base text-main-text' : 'text-base text-tandem-ink'}>
-              ♪
-            </Text>
-            <Text
-              className={`text-xs font-black uppercase tracking-[1.5px] ${
-                isMusicOn ? 'text-main-text' : 'text-tandem-ink'
-              }`}
-            >
+            <Text className={`text-base ${isMusicOn ? 'text-main-text' : 'text-tandem-ink'}`}>♪</Text>
+            <Text className={`text-xs font-black uppercase tracking-[1.5px] ${isMusicOn ? 'text-main-text' : 'text-tandem-ink'}`}>
               {isMusicOn ? 'Sonando' : 'Encender'}
             </Text>
           </View>
