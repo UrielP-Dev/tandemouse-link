@@ -1,9 +1,11 @@
 import { ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SharedNotes } from '../components/SharedNotes';
+import { useAuthContext } from '../context/AuthContext';
 import { useTabBarBottomPadding } from '../hooks/useTabBarBottomPadding';
 
 export function TodoScreen() {
+  const { user } = useAuthContext();
   const insets = useSafeAreaInsets();
   const bottomPad = useTabBarBottomPadding();
 
@@ -24,7 +26,7 @@ export function TodoScreen() {
         </Text>
 
         <View className="mt-6">
-          <SharedNotes />
+          <SharedNotes coupleId={user?.coupleId} uid={user?.uid} />
         </View>
       </ScrollView>
     </View>
