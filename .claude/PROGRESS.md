@@ -42,12 +42,17 @@ Espejo local del tracker de Notion. Marcar `[x]` al completar. No empezar una fa
 - [ ] DoD: probar en dos dispositivos — cambios en vivo <1s
 
 ## Fase 4 — Push + Pings
-- [ ] Registrar `expo-notifications` + permiso
-- [ ] Guardar pushToken en `users`
-- [ ] Cloud Function de envío (onCreate ping)
-- [ ] Botón de pánico (alta prioridad)
-- [ ] Ping de cariño / "pensando en ti"
-- [ ] DoD: push llega con app cerrada
+- [x] Registrar `expo-notifications` + permiso (`registerPushToken.ts`)
+- [x] Guardar pushToken en `users/{uid}` al login
+- [x] Cloud Function de envío (`functions/src/index.ts` — `onPingCreated`)
+- [x] Botón de pánico (alta prioridad, rojo, `🚨`)
+- [x] Ping de cariño (`💗`) y "pensando en ti" (`💭`)
+- [x] Entidad `Ping`, `PingRepository`, `FirestorePingRepository`, `usePings`
+- [x] Sección "Avisar a tu pareja" en HomeScreen con animación flash al recibir ping
+- [x] `app.json` — plugin expo-notifications + permisos Android
+- [x] `firebase.json` + `.firebaserc` para deploy de funciones
+- [ ] **PENDIENTE USUARIO:** `firebase deploy --only functions` (requiere billing habilitado en proyecto)
+- [ ] DoD: push llega con app cerrada (requiere rebuild EAS + deploy función)
 
 ## Fase 5 — Fotos compartidas
 - [ ] `expo-image-picker` (tomar/elegir)

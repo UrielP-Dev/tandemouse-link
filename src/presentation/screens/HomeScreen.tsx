@@ -1,23 +1,47 @@
-import { useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Animated, Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { tandemauseIdleFrames, tandemauseScreamingFrames } from '../../shared/constants/assets';
+import { PingType } from '../../domain/entities/Ping';
 import { ActionButton } from '../components/ActionButton';
 import { PetView } from '../components/PetView';
 import { StatBar } from '../components/StatBar';
 import { StreakCard } from '../components/StreakCard';
 import { useAuthContext } from '../context/AuthContext';
 import { usePet } from '../hooks/usePet';
+import { usePings } from '../hooks/usePings';
 import { useTabBarBottomPadding } from '../hooks/useTabBarBottomPadding';
-import { tandemauseIdleFrames, tandemauseScreamingFrames } from '../../shared/constants/assets';
+
+const PING_CONFIG: { tipo: PingType; emoji: string; label: string; bg: string }[] = [
+  { tipo: 'panico', emoji: '🚨', label: 'Pánico', bg: 'bg-red-400' },
+  { tipo: 'carino', emoji: '💗', label: 'Te quiero', bg: 'bg-primary' },
+  { tipo: 'pensando', emoji: '💭', label: 'Te pienso', bg: 'bg-secondary' },
+];
 
 const MS_PER_DAY = 86_400_000;
 
 export function HomeScreen() {
   const { user } = useAuthContext();
   const { pet, ready, evolutionStage, mood, actions } = usePet(user?.coupleId);
+  const { send: sendPing, lastPingAt } = usePings(user?.coupleId, user?.uid);
   const [isMusicOn, setIsMusicOn] = useState(false);
   const insets = useSafeAreaInsets();
   const tabBottomPad = useTabBarBottomPadding();
+
+  // Flash animation for incoming ping
+  const flashAnim = useRef(new Animated.Value(0)).current;
+  const prevPingRef = useRef<number | null>(null);
+  useEffect(() => {
+    if (lastPingAt && lastPingAt !== prevPingRef.current) {
+      prevPingRef.current = lastPingAt;
+      Animated.sequence([
+        Animated.timing(flashAnim, { toValue: 1, duration: 200, useNativeDriver: true }),
+        Animated.timing(flashAnim, { toValue: 0, duration: 400, useNativeDriver: true }),
+        Animated.timing(flashAnim, { toValue: 1, duration: 200, useNativeDriver: true }),
+        Animated.timing(flashAnim, { toValue: 0, duration: 400, useNativeDriver: true }),
+      ]).start();
+    }
+  }, [lastPingAt, flashAnim]);
 
   const totalDays = ready ? Math.max(1, Math.floor((Date.now() - pet.startedAt) / MS_PER_DAY) + 1) : 1;
   const dayLabel = totalDays === 1 ? 'Día 1' : `Día ${totalDays}`;
@@ -84,6 +108,29 @@ export function HomeScreen() {
         <View className="mt-6">
           <StreakCard streakDays={totalDays} totalDays={totalDays} />
         </View>
+
+        {/* Ping section */}
+        <Animated.View
+          className="mt-6 rounded-[28px] bg-white p-5 shadow-sm"
+          style={{ opacity: flashAnim.interpolate({ inputRange: [0, 1], outputRange: [1, 0.3] }) }}
+        >
+          <Text className="mb-3 text-lg font-black text-tandem-ink">Avisar a tu pareja</Text>
+          <View className="flex-row gap-3">
+            {PING_CONFIG.map(({ tipo, emoji, label, bg }) => (
+              <Pressable
+                className={`flex-1 items-center rounded-2xl py-4 ${bg}`}
+                key={tipo}
+                onPress={() => sendPing(tipo)}
+                style={({ pressed }) => ({ opacity: pressed ? 0.75 : 1 })}
+              >
+                <Text className="text-2xl">{emoji}</Text>
+                <Text className="mt-1 text-[10px] font-black uppercase tracking-[1px] text-white">
+                  {label}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+        </Animated.View>
 
         <Pressable
           accessibilityRole="switch"

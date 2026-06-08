@@ -1,7 +1,19 @@
 import './global.css';
 
+import * as Notifications from 'expo-notifications';
 import { StatusBar } from 'expo-status-bar';
 import { ActivityIndicator, View } from 'react-native';
+
+// Show notification banner while app is in foreground
+Notifications.setNotificationHandler({
+  handleNotification: async () => ({
+    shouldShowAlert: true,
+    shouldPlaySound: true,
+    shouldSetBadge: false,
+    shouldShowBanner: true,
+    shouldShowList: true,
+  }),
+});
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider, useAuthContext } from './src/presentation/context/AuthContext';
 import { AuthScreen } from './src/presentation/screens/AuthScreen';

@@ -7,6 +7,7 @@ import {
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { Alert } from 'react-native';
 import { AppUser } from '../../domain/entities/User';
+import { registerPushToken } from '../../infrastructure/notifications/registerPushToken';
 import { firestoreUserRepository } from '../../infrastructure/repositories/FirestoreUserRepository';
 
 function getAuth() {
@@ -56,6 +57,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         );
         setLoading(false);
       });
+
+      // Register push token in background — don't block auth flow
+      registerPushToken(firebaseUser.uid).catch(() => {});
 
       unsubUserRef.current = firestoreUserRepository.subscribeToUser(
         firebaseUser.uid,
