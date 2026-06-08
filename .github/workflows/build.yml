@@ -32,55 +32,53 @@ jobs:
           eas-version: latest
           token: ${{ secrets.EXPO_TOKEN }}
 
-      # Run without --json so output goes to CI log normally
+      - name: Validate EAS auth and project
+        run: |
+          echo "=== EAS CLI version ==="
+          eas --version
+          echo "=== Logged in as ==="
+          eas whoami
+          echo "=== Project info ==="
+          eas project:info || echo "(project:info not available)"
+
+      # pipefail ensures eas exit code propagates through the tee pipe
       - name: EAS build – Android APK (preview)
         run: |
+          set -o pipefail
           eas build \
             --platform android \
             --profile preview \
             --non-interactive \
-            --wait
+            --wait \
+            2>&1 | tee eas-android-build.log
 
-      # Query build list (clean JSON) to get the URL of the just-finished build
       - name: Get APK download URL
         id: apk_url
         run: |
-          BUILD_JSON=$(eas build:list \
+          URL=$(eas build:list \
             --platform android \
             --status finished \
             --limit 1 \
             --non-interactive \
-            --json 2>/dev/null)
-
-          URL=$(echo "$BUILD_JSON" | python3 -c "
+            --json 2>/dev/null | python3 -c "
           import json, sys, re
-
           raw = sys.stdin.read()
-          # Strip ANSI escape codes
           raw = re.sub(r'\x1B(?:[@-Z\\\\-_]|\\[[0-?]*[ -/]*[@-~])', '', raw)
-
-          # Find JSON array
           for line in reversed(raw.splitlines()):
               line = line.strip()
-              if not line:
-                  continue
+              if not line: continue
               try:
                   builds = json.loads(line)
-                  if not isinstance(builds, list):
-                      builds = [builds]
+                  if not isinstance(builds, list): builds = [builds]
                   for b in builds:
                       arts = b.get('artifacts') or {}
                       url = arts.get('buildUrl') or arts.get('applicationArchiveUrl')
                       if url:
                           print(url)
                           sys.exit(0)
-              except Exception:
-                  continue
-          print('ERROR: no URL found', file=sys.stderr)
-          print('Raw:', raw[:800], file=sys.stderr)
+              except Exception: continue
           sys.exit(1)
           ")
-
           echo "url=$URL" >> $GITHUB_OUTPUT
           echo "APK URL: $URL"
 
@@ -94,11 +92,17 @@ jobs:
           path: fluffy-roll.apk
           retention-days: 30
 
+      # Always upload build log so failures can be diagnosed
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eas-android-log-${{ github.sha }}
+          path: eas-android-build.log
+          retention-days: 7
+
   # ────────────────────────────────────────────────────────
   # iOS – IPA via internal distribution
-  # Requiere credenciales Apple configuradas en EAS:
-  #   eas credentials --platform ios   (registrar cert/provisioning)
-  #   eas device:create                (registrar UDIDs)
   # ────────────────────────────────────────────────────────
   build-ios:
     name: iOS IPA
@@ -122,49 +126,41 @@ jobs:
 
       - name: EAS build – iOS IPA (preview)
         run: |
+          set -o pipefail
           eas build \
             --platform ios \
             --profile preview \
             --non-interactive \
-            --wait
+            --wait \
+            2>&1 | tee eas-ios-build.log
 
       - name: Get IPA download URL
         id: ipa_url
         run: |
-          BUILD_JSON=$(eas build:list \
+          URL=$(eas build:list \
             --platform ios \
             --status finished \
             --limit 1 \
             --non-interactive \
-            --json 2>/dev/null)
-
-          URL=$(echo "$BUILD_JSON" | python3 -c "
+            --json 2>/dev/null | python3 -c "
           import json, sys, re
-
           raw = sys.stdin.read()
           raw = re.sub(r'\x1B(?:[@-Z\\\\-_]|\\[[0-?]*[ -/]*[@-~])', '', raw)
-
           for line in reversed(raw.splitlines()):
               line = line.strip()
-              if not line:
-                  continue
+              if not line: continue
               try:
                   builds = json.loads(line)
-                  if not isinstance(builds, list):
-                      builds = [builds]
+                  if not isinstance(builds, list): builds = [builds]
                   for b in builds:
                       arts = b.get('artifacts') or {}
                       url = arts.get('buildUrl') or arts.get('applicationArchiveUrl')
                       if url:
                           print(url)
                           sys.exit(0)
-              except Exception:
-                  continue
-          print('ERROR: no URL found', file=sys.stderr)
-          print('Raw:', raw[:800], file=sys.stderr)
+              except Exception: continue
           sys.exit(1)
           ")
-
           echo "url=$URL" >> $GITHUB_OUTPUT
           echo "IPA URL: $URL"
 
@@ -177,3 +173,11 @@ jobs:
           name: fluffy-roll-ios-${{ github.sha }}
           path: fluffy-roll.ipa
           retention-days: 30
+
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eas-ios-log-${{ github.sha }}
+          path: eas-ios-build.log
+          retention-days: 7
